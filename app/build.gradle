@@ -10,13 +10,13 @@ android {
         applicationId 'ru.f0rn1.assibridge'
         minSdk 24
         targetSdk 36
-        versionCode 5
-        versionName '1.3.1'
+        versionCode 6
+        versionName '1.4.0'
     }
 
     signingConfigs {
         release {
-            storeFile file(System.getenv('ASSI_KEYSTORE') ?: 'C:/Users/Forni/tools/apk-build/android.keystore')
+            storeFile file(System.getenv('ASSI_KEYSTORE') ?: 'C:/Users/Forni/assi-stack/build/android.keystore')
             storePassword System.getenv('ASSI_STORE_PASS')
             keyAlias 'android'
             keyPassword System.getenv('ASSI_KEY_PASS')

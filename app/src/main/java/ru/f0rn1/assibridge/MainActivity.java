@@ -51,10 +51,11 @@ public class MainActivity extends Activity {
 
     private static final String PREFS = "assi";
     private static final String KEY_SERVER = "server";
+    private static final String KEY_TOKEN = "token";
     private static final String KEY_MAC = "wol_mac";
     private static final String KEY_BCAST = "wol_bcast";
     private static final String KEY_UIVER = "ui_version";
-    private static final String APP_VERSION = "1.3";
+    private static final String APP_VERSION = "1.4";
     private static final int REQ_FILE = 1001;
     private static final int REQ_MIC = 1002;
 
@@ -97,7 +98,8 @@ public class MainActivity extends Activity {
                 web.clearCache(true);          // после обновления приложения — свежий интерфейс
                 prefs().edit().putString(KEY_UIVER, APP_VERSION).apply();
             }
-            load(server);
+            String tok = prefs().getString(KEY_TOKEN, "");
+            load(server + (tok == null || tok.isEmpty() ? "" : "?token=" + tok));
         }
         startHeartbeat();
     }
@@ -122,17 +124,24 @@ public class MainActivity extends Activity {
         box.addView(title);
 
         TextView hint = new TextView(this);
-        hint.setText("Адрес твоего сервера");
+        hint.setText("Код подключения");
         hint.setTextColor(Color.parseColor("#8b93a1"));
         hint.setTextSize(14);
-        hint.setPadding(0, 8, 0, 24);
+        hint.setPadding(0, 8, 0, 8);
         box.addView(hint);
 
+        TextView sub = new TextView(this);
+        sub.setText("Строка вида https://адрес/?token=… — её показывает установка на компьютере");
+        sub.setTextColor(Color.parseColor("#5a6270"));
+        sub.setTextSize(12);
+        sub.setPadding(0, 0, 0, 20);
+        box.addView(sub);
+
         final EditText input = new EditText(this);
-        input.setHint("https://assi.assi.pro");
+        input.setHint("https://адрес/?token=…");
         input.setTextColor(Color.WHITE);
         input.setHintTextColor(Color.parseColor("#5a6270"));
-        input.setInputType(InputType.TYPE_TEXT_VARIATION_URI);
+        input.setInputType(InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_VARIATION_URI);
         input.setSingleLine(true);
         box.addView(input);
 
@@ -140,13 +149,27 @@ public class MainActivity extends Activity {
         go.setText("Подключиться");
         go.setAllCaps(false);
         go.setOnClickListener(v -> {
-            String url = input.getText().toString().trim();
-            if (url.isEmpty()) { toast("Введи адрес"); return; }
-            if (!url.startsWith("http")) url = "https://" + url;
-            if (!url.endsWith("/")) url = url + "/";
-            prefs().edit().putString(KEY_SERVER, url).apply();
+            String raw = input.getText().toString().trim();
+            if (raw.isEmpty()) { toast("Вставь код подключения"); return; }
+            if (!raw.startsWith("http")) raw = "https://" + raw;
+            String tok = "";
+            int ti = raw.indexOf("token=");
+            if (ti >= 0) {
+                tok = raw.substring(ti + 6);
+                int amp = tok.indexOf('&');
+                if (amp >= 0) tok = tok.substring(0, amp);
+                raw = raw.substring(0, ti);
+            }
+            tok = tok.trim();
+            raw = raw.replaceAll("[?#&\\\\s]+$", "");
+            if (!raw.endsWith("/")) raw = raw + "/";
+            if (raw.replace("https://", "").replace("http://", "").replace("/", "").isEmpty()) {
+                toast("Не вижу адрес в коде");
+                return;
+            }
+            prefs().edit().putString(KEY_SERVER, raw).putString(KEY_TOKEN, tok).apply();
             hideSetup();
-            load(url);
+            load(raw + (tok.isEmpty() ? "" : "?token=" + tok));
         });
         LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
@@ -379,7 +402,7 @@ public class MainActivity extends Activity {
                         String line;
                         while ((line = br.readLine()) != null && sb.length() < 400) sb.append(line);
                     }
-                    ok = sb.indexOf("\"ok\"") >= 0;   // страница ошибки CF тоже 200 — проверяем тело
+                    ok = sb.indexOf("\"ok\"") >= 0 || sb.indexOf("\"wake\"") >= 0;   // страница ошибки CF тоже 200 — проверяем тело
                 }
                 Log.d("AssiHB", "ping " + base + " code=" + c.getResponseCode() + " ok=" + ok);
             } catch (Exception e) {
