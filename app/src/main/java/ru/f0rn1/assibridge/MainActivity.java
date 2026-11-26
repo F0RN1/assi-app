@@ -3,6 +3,7 @@ package ru.f0rn1.assibridge;
 import android.Manifest;
 import android.annotation.SuppressLint;
 import android.app.Activity;
+import android.app.AlertDialog;
 import android.app.DownloadManager;
 import android.content.Context;
 import android.content.Intent;
@@ -43,7 +44,11 @@ import java.net.DatagramPacket;
 import java.net.DatagramSocket;
 import java.net.HttpURLConnection;
 import java.net.InetAddress;
+import java.net.InterfaceAddress;
+import java.net.NetworkInterface;
 import java.net.URL;
+import java.util.ArrayList;
+import java.util.Collections;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 
@@ -319,6 +324,27 @@ public class MainActivity extends Activity {
                 }
                 return true;
             }
+
+            @Override
+            public boolean onJsAlert(WebView view, String url, String message, final android.webkit.JsResult result) {
+                runOnUiThread(() -> new AlertDialog.Builder(MainActivity.this)
+                        .setMessage(message)
+                        .setPositiveButton("Ок", (d, w) -> result.confirm())
+                        .setOnCancelListener(d -> result.cancel())
+                        .show());
+                return true;
+            }
+
+            @Override
+            public boolean onJsConfirm(WebView view, String url, String message, final android.webkit.JsResult result) {
+                runOnUiThread(() -> new AlertDialog.Builder(MainActivity.this)
+                        .setMessage(message)
+                        .setPositiveButton("Ок", (d, w) -> result.confirm())
+                        .setNegativeButton("Отмена", (d, w) -> result.cancel())
+                        .setOnCancelListener(d -> result.cancel())
+                        .show());
+                return true;
+            }
         });
 
         web.setWebViewClient(new WebViewClient() {
@@ -492,20 +518,41 @@ public class MainActivity extends Activity {
                 System.arraycopy(macBytes, 0, packet, 6 + r * 6, 6);
             }
 
-            String[] targets = (broadcasts == null || broadcasts.isEmpty())
-                    ? new String[]{"255.255.255.255"}
-                    : broadcasts.split(",");
+            ArrayList<String> targets = new ArrayList<>();
+            if (broadcasts != null) {
+                for (String t : broadcasts.split(",")) {
+                    String a = t.trim();
+                    if (!a.isEmpty() && !targets.contains(a)) targets.add(a);
+                }
+            }
+            // broadcast-адреса сетей, где сейчас живёт телефон: дома это обычно та самая сеть
+            try {
+                for (NetworkInterface ni : Collections.list(NetworkInterface.getNetworkInterfaces())) {
+                    if (!ni.isUp() || ni.isLoopback()) continue;
+                    for (InterfaceAddress ia : ni.getInterfaceAddresses()) {
+                        InetAddress bc = ia.getBroadcast();
+                        if (bc != null && !targets.contains(bc.getHostAddress())) {
+                            targets.add(bc.getHostAddress());
+                        }
+                    }
+                }
+            } catch (Exception ignored) { }
+            if (!targets.contains("255.255.255.255")) targets.add("255.255.255.255");
 
             DatagramSocket sock = new DatagramSocket();
             sock.setBroadcast(true);
-            for (String t : targets) {
-                String addr = t.trim();
-                if (addr.isEmpty()) continue;
-                try {
-                    DatagramPacket p = new DatagramPacket(packet, packet.length,
-                            InetAddress.getByName(addr), 9);
-                    sock.send(p);
-                } catch (Exception ignored) { }
+            // три захода: пакеты теряются, особенно по Wi-Fi
+            for (int round = 0; round < 3; round++) {
+                for (String t : targets) {
+                    for (int port : new int[]{9, 7}) {
+                        try {
+                            DatagramPacket p = new DatagramPacket(packet, packet.length,
+                                    InetAddress.getByName(t), port);
+                            sock.send(p);
+                        } catch (Exception ignored) { }
+                    }
+                }
+                Thread.sleep(120);
             }
             sock.close();
             return true;
