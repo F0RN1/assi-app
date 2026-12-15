@@ -6,4 +6,5 @@ local.properties
 *.keystore
 *.jks
 keystore.pass
+dist/
 .DS_Store

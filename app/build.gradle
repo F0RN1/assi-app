@@ -16,7 +16,7 @@ android {
 
     signingConfigs {
         release {
-            storeFile file(System.getenv('ASSI_KEYSTORE') ?: 'C:/Users/Forni/assi-stack/build/android.keystore')
+            storeFile file(System.getenv('ASSI_KEYSTORE') ?: '../keystore/android.keystore')
             storePassword System.getenv('ASSI_STORE_PASS')
             keyAlias 'android'
             keyPassword System.getenv('ASSI_KEY_PASS')
