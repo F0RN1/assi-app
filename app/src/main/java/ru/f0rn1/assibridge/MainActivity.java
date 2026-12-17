@@ -104,7 +104,7 @@ public class MainActivity extends Activity {
                 prefs().edit().putString(KEY_UIVER, APP_VERSION).apply();
             }
             String tok = prefs().getString(KEY_TOKEN, "");
-            load(server + (tok == null || tok.isEmpty() ? "" : "?token=" + tok));
+            load(server + (tok == null || tok.isEmpty() ? "" : "#token=" + tok));
         }
         startHeartbeat();
     }
@@ -136,14 +136,14 @@ public class MainActivity extends Activity {
         box.addView(hint);
 
         TextView sub = new TextView(this);
-        sub.setText("Строка вида https://адрес/?token=… — её показывает установка на компьютере");
+        sub.setText("Строка вида https://адрес/#token=… — её показывает установка на компьютере");
         sub.setTextColor(Color.parseColor("#5a6270"));
         sub.setTextSize(12);
         sub.setPadding(0, 0, 0, 20);
         box.addView(sub);
 
         final EditText input = new EditText(this);
-        input.setHint("https://адрес/?token=…");
+        input.setHint("https://адрес/#token=…");
         input.setTextColor(Color.WHITE);
         input.setHintTextColor(Color.parseColor("#5a6270"));
         input.setInputType(InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_VARIATION_URI);
@@ -174,7 +174,7 @@ public class MainActivity extends Activity {
             }
             prefs().edit().putString(KEY_SERVER, raw).putString(KEY_TOKEN, tok).apply();
             hideSetup();
-            load(raw + (tok.isEmpty() ? "" : "?token=" + tok));
+            load(raw + (tok.isEmpty() ? "" : "#token=" + tok));
         });
         LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
@@ -599,6 +599,16 @@ public class MainActivity extends Activity {
         @JavascriptInterface
         public String server() {
             return prefs().getString(KEY_SERVER, "");
+        }
+
+        /** Версия приложения (versionName) — для автообновления APK. */
+        @JavascriptInterface
+        public String version() {
+            try {
+                return getPackageManager().getPackageInfo(getPackageName(), 0).versionName;
+            } catch (Exception e) {
+                return "";
+            }
         }
 
         /** скачать файл с ПК в «Загрузки» телефона с правильным именем */
